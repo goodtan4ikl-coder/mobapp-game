@@ -281,7 +281,11 @@ public class GraphicsWorld extends World {
             calcZoomOut();
             calcOffset();
 
-            drawBg(g);
+            if (game.isBiomesEnabled()) {
+                drawBiomeBg(g);
+            } else {
+                drawBg(g);
+            }
             if (MobappGameSettings.RGBMode) {
                 currColLandscape = MobappGameSettings.getLandscapeColor();
             }
@@ -338,6 +342,22 @@ public class GraphicsWorld extends World {
                 g.setColor(GraphicsUtils.dimColor(color, 30));
                 g.fillRect(0, 0, barrierPx, scHeight);
             }
+        }
+    }
+
+    private void drawBiomeBg(Graphics g) {
+        int prev = game.getPrevBiome();
+        int cur = game.getCurrentBiome();
+        int k = game.getBiomeFadeK(); // 0..1000 progress of the cross-fade
+        long time = System.currentTimeMillis();
+
+        int horizonPx = yToPX(carX, lowestY);
+
+        if (k < 1000 && prev != cur) {
+            Biome.drawBackground(g, prev, 1000, time, carX, scWidth, scHeight, horizonPx);
+            Biome.drawBackground(g, cur, k, time, carX, scWidth, scHeight, horizonPx);
+        } else {
+            Biome.drawBackground(g, cur, 1000, time, carX, scWidth, scHeight, horizonPx);
         }
     }
 
