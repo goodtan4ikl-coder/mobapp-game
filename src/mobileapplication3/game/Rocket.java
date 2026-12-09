@@ -107,8 +107,8 @@ public class Rocket {
         return true;
     }
 
-    /** Ticks timers and applies the boost force. Must be called once per physics iteration */
-    public void tickPhysics(long now, FXVector bufVec, int tickTime) {
+    /** Ticks timers and applies the boost force. Must be called once per big tick (~50 ms) */
+    public void tick(long now, FXVector bufVec, int tickTime) {
         if (!attached) {
             return;
         }
@@ -124,7 +124,7 @@ public class Rocket {
             bufVec.yFX = FXUtil.toFX(Mathh.sin(rotDeg) * force / 1000);
             w.carbody.applyMomentum(bufVec);
             // slight nose-up torque for a nicer launch feel
-            w.carbody.applyTorque(-convertByTimestep(now, 30000000));
+            w.carbody.applyTorque(convertByTimestep(30000000, tickTime) * -1);
         } else if (state == STATE_RECHARGE) {
             if (now > rechargeEndTime) {
                 state = STATE_READY;
@@ -137,11 +137,9 @@ public class Rocket {
         rechargeEndTime = System.currentTimeMillis() + RECHARGE_MS;
     }
 
-    private int convertByTimestep(long now, int valueInDefaultTimestep) {
-        return valueInDefaultTimestep / TICK_REFERENCE_MS;
+    private static int convertByTimestep(int valueInDefaultTimestep, int tickTime) {
+        return valueInDefaultTimestep / GameplayCanvas.TICK_DURATION * Math.max(1, tickTime);
     }
-
-    private static final int TICK_REFERENCE_MS = 50;
 
     /** Removes the rocket (on restart) */
     public void reset() {

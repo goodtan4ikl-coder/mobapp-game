@@ -187,7 +187,7 @@ public class Biome {
         int cloudColor = GraphicsUtils.dimColor(color, k * alphaPct / 1000);
         for (int ci = -1; ci <= cells; ci++) {
             for (int j = 0; j < perCell; j++) {
-                int hash = Math.abs((ci * 73 + j * 151) * 2654435761);
+                int hash = Math.abs((ci * 73 + j * 151) * 2654435761L);
                 int cx = ci * cellW - off + hash % cellW;
                 int cy = (hash >> 8) % Math.max(1, horizonPx * 2 / 5);
                 int cw = cellW / 3 + (hash >> 16) % (cellW / 3);
