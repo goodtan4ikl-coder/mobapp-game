@@ -157,6 +157,13 @@ public class GameplayCanvas extends CanvasComponent {
     private FlipCounter flipCounter;
     private IUIComponent prevScreen = null;
 
+    // biomes (endless mode) and the rocket booster
+    private int currentBiome = Biome.BIOME_NIGHT;
+    private int prevBiome = Biome.BIOME_NIGHT;
+    private long biomeTransitionStartTime = 0;
+    private int lastSpawnedRocketPoints = -1;
+    private Rocket rocket;
+
     public short[][] currentEffects = new short[1][];
     private short[][] level = null;
     private int currentLevelId = -1;
@@ -623,6 +630,15 @@ public class GameplayCanvas extends CanvasComponent {
                 // tick effect timers (speed, slowness, ...)
                 tickEffects();
 
+                // biome changes and the rocket booster (endless mode)
+                if (isBiomesEnabled()) {
+                    tickBiomes();
+                    spawnRocketIfDue();
+                }
+                if (rocket != null) {
+                    rocket.tick(System.currentTimeMillis(), bufFXVector, TICK_DURATION);
+                }
+
                 if (motorTurnedOn && Math.abs(world.carX - prevCarX) <= 2 && Math.abs(world.carY - prevCarY) <= 2 && !wasPaused) {
                     boolean touchingTemporaryStaticPlatform = hasContactWithTemporaryStaticPlatform(world.leftWheel)
                             || hasContactWithTemporaryStaticPlatform(world.carbody)
@@ -876,6 +892,10 @@ public class GameplayCanvas extends CanvasComponent {
                     body = c.body2();
                 }
                 if (body == null) {
+                    continue;
+                }
+                if (rocket != null && rocket.isFree() && body == rocket.body) {
+                    rocket.checkPickup(new Contact[][] {contacts});
                     continue;
                 }
                 UserData userData = body.getUserData();
@@ -1813,6 +1833,10 @@ public class GameplayCanvas extends CanvasComponent {
             world.cleanWorld();
         }
         world.resetColors();
+        if (rocket != null) {
+            rocket.reset();
+        }
+        resetBiomes();
         if (level != null) {
             loadLevel(level);
         }
@@ -2030,6 +2054,77 @@ public class GameplayCanvas extends CanvasComponent {
     public void setPoints(int points) {
         this.points = points;
         pointsStr = Integer.toString(points);
+    }
+
+    // ---- biomes ----
+
+    /** Biomes are only enabled in endless mode */
+    public boolean isBiomesEnabled() {
+        return gameMode == GAME_MODE_ENDLESS;
+    }
+
+    public int getCurrentBiome() {
+        return currentBiome;
+    }
+
+    public int getPrevBiome() {
+        return prevBiome;
+    }
+
+    /** Cross-fade progress of the current biome, 0..1000 (1000 = transition finished) */
+    public int getBiomeFadeK() {
+        if (biomeTransitionStartTime == 0 || prevBiome == currentBiome) {
+            return 1000;
+        }
+        long elapsed = System.currentTimeMillis() - biomeTransitionStartTime;
+        if (elapsed < 0) {
+            return 0;
+        }
+        return Mathh.constrain(0, (int) (elapsed * 1000 / Biome.TRANSITION_MS), 1000);
+    }
+
+    private void tickBiomes() {
+        int targetBiome = (points / Biome.BIOME_POINTS_PERIOD) % Biome.BIOME_COUNT;
+        if (targetBiome != currentBiome) {
+            prevBiome = currentBiome;
+            currentBiome = targetBiome;
+            biomeTransitionStartTime = System.currentTimeMillis();
+        }
+        Biome.applyColors(world, prevBiome, currentBiome, getBiomeFadeK());
+    }
+
+    private void resetBiomes() {
+        currentBiome = Biome.BIOME_NIGHT;
+        prevBiome = Biome.BIOME_NIGHT;
+        biomeTransitionStartTime = 0;
+        lastSpawnedRocketPoints = -1;
+    }
+
+    // ---- rocket ----
+
+    public Rocket getRocket() {
+        return rocket;
+    }
+
+    private void spawnRocketIfDue() {
+        if (worldgen == null) {
+            return;
+        }
+        if (rocket == null) {
+            rocket = new Rocket(world);
+        }
+        if (points > 0 && points >= lastSpawnedRocketPoints + Rocket.SPAWN_POINTS_PERIOD) {
+            lastSpawnedRocketPoints = points;
+            int x = worldgen.lastX + world.viewField / 2;
+            int y = worldgen.lastY - 600 - (points * 37 % 400);
+            rocket.spawn(x, y);
+        }
+    }
+
+    private void launchRocket() {
+        if (rocket != null && rocket.tryLaunch()) {
+            log("ROCKET!");
+        }
     }
 
     public void addPoint() {
